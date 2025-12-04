@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RENKOHO - The Celestial Oracle</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Lato:wght@300;400&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --gold: #d4af37;
+            --gold-glow: #f9eac3;
+            --void: #0f0c15;
+            --mist: #241d3b;
+            --text: #e0e0e0;
+            --btn-bg: rgba(212, 175, 55, 0.1);
+        }
+
+        * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            background: radial-gradient(circle at center, var(--mist) 0%, var(--void) 100%);
+            font-family: 'Lato', sans-serif;
+            color: var(--text);
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            text-align: center;
+        }
+
+        h1, h2, h3 { font-family: 'Cinzel', serif; color: var(--gold); text-shadow: 0 0 10px rgba(212, 175, 55, 0.3); margin: 0 0 15px 0; }
+        p { color: #aaa; line-height: 1.6; font-size: 1rem; max-width: 320px; margin: 0 auto 20px auto; }
+
+        /* --- UI COMPONENTS --- */
+        .screen {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.8s ease-in-out;
+            background: radial-gradient(circle at center, transparent 0%, #000 120%); 
+        }
+
+        .screen.active { opacity: 1; pointer-events: all; }
+
+        /* Buttons = "Runes" */
+        .rune-btn {
+            background: var(--btn-bg);
+            border: 1px solid var(--gold);
+            color: var(--gold);
+            padding: 15px 40px;
+            font-family: 'Cinzel', serif;
+            font-size: 1.1rem;
+            letter-spacing: 2px;
+            cursor: pointer;
+            border-radius: 50px;
+            transition: 0.3s;
+            box-shadow: 0 0 15px rgba(212, 175, 55, 0.1);
+            margin-top: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .rune-btn:active { transform: scale(0.95); background: rgba(212, 175, 55, 0.3); }
+        .rune-btn::after {
+            content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.2), transparent 60%);
+            opacity: 0; transform: scale(0.5); transition: opacity 0.3s, transform 0.3s;
+        }
+        .rune-btn:hover::after { opacity: 1; transform: scale(1); }
+
+        /* --- SCENE SPECIFICS --- */
+
+        /* Scene 1: Portal */
+        .logo-glow {
+            width: 120px; height: 120px;
+            background: var(--gold);
+            border-radius: 50%;
+            margin-bottom: 30px;
+            box-shadow: 0 0 60px rgba(212, 175, 55, 0.4);
+            animation: pulse 3s infinite;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 3rem; color: #000;
+        }
+
+        /* Scene 2: Deity Cards */
+        .carousel { display: flex; overflow-x: auto; width: 100%; padding: 20px 0; scroll-snap-type: x mandatory; }
+        .card {
+            min-width: 260px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid #444;
+            border-radius: 12px;
+            padding: 20px;
+            margin: 0 15px;
+            scroll-snap-align: center;
+            transition: 0.3s;
+            cursor: pointer;
+            position: relative;
+        }
+        .card.selected { border-color: var(--gold); background: rgba(212, 175, 55, 0.1); transform: scale(1.05); }
+        .deity-avatar { font-size: 4rem; margin-bottom: 10px; display: block; filter: drop-shadow(0 0 10px rgba(255,255,255,0.2)); }
+        
+        /* Scene 3: Input */
+        input, textarea {
+            background: rgba(0,0,0,0.5); border: 1px solid #444; color: var(--gold);
+            width: 100%; padding: 15px; font-family: 'Lato'; font-size: 1rem;
+            border-radius: 8px; margin-bottom: 10px; text-align: center;
+        }
+        input:focus, textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 10px rgba(212, 175, 55, 0.2); }
+
+        /* Scene 4: The Cylinder */
+        .cylinder-container {
+            font-size: 6rem; margin: 30px;
+            position: relative;
+            transition: transform 0.1s;
+        }
+        .sparkles { position: absolute; top:0; left:0; width:100%; height:100%; pointer-events: none; }
+
+        /* Scene 5: Moon Blocks */
+        .blocks-container { display: flex; justify-content: center; gap: 20px; margin: 40px 0; height: 80px;}
+        .block {
+            width: 60px; height: 30px; background: #d14e4e; border-radius: 30px 30px 0 0;
+            position: relative; transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        /* Moon Block States */
+        .block.flat { transform: rotateX(180deg); background: #a83e3e; border-radius: 0 0 30px 30px;} /* Yang */
+        .block.round { transform: rotateX(0deg); } /* Yin */
+
+        /* Scene 6: Result */
+        .scroll-card {
+            background: #fff8e7; color: #333;
+            padding: 30px; border-radius: 4px;
+            box-shadow: 0 0 30px rgba(212, 175, 55, 0.3);
+            max-width: 340px; text-align: left;
+            position: relative;
+            transform: translateY(20px); opacity: 0;
+            animation: slideUp 1s forwards 0.5s;
+        }
+        .scroll-card h2 { color: #8b0000; border-bottom: 1px solid #ccc; padding-bottom: 10px;}
+        .scroll-card p { color: #444; font-size: 0.9rem;}
+        .stamp {
+            position: absolute; bottom: 20px; right: 20px;
+            border: 3px solid #8b0000; color: #8b0000;
+            font-weight: bold; padding: 5px 10px; transform: rotate(-15deg);
+            opacity: 0.6; font-family: 'Courier New', monospace;
+        }
+
+        /* ANIMATIONS */
+        @keyframes pulse { 0% { transform: scale(1); opacity: 0.8; } 50% { transform: scale(1.1); opacity: 1; } 100% { transform: scale(1); opacity: 0.8; } }
+        @keyframes shake { 0% { transform: translate(1px, 1px) rotate(0deg); } 10% { transform: translate(-1px, -2px) rotate(-1deg); } 20% { transform: translate(-3px, 0px) rotate(1deg); } 30% { transform: translate(3px, 2px) rotate(0deg); } 40% { transform: translate(1px, -1px) rotate(1deg); } 50% { transform: translate(-1px, 2px) rotate(-1deg); } 60% { transform: translate(-3px, 1px) rotate(0deg); } 70% { transform: translate(3px, 1px) rotate(-1deg); } 80% { transform: translate(-1px, -1px) rotate(1deg); } 90% { transform: translate(1px, 2px) rotate(0deg); } 100% { transform: translate(1px, -2px) rotate(-1deg); } }
+        @keyframes slideUp { to { transform: translateY(0); opacity: 1; } }
+        
+        .shaking { animation: shake 0.5s infinite; }
+        .tossing .block { animation: shake 0.5s infinite; }
+
+    </style>
+</head>
+<body>
+
+    <div id="scene-intro" class="screen active">
+        <div class="logo-glow">⛩️</div>
+        <h1>Renkoho</h1>
+        <p>The mortal world is loud.<br>Step into the sanctuary between stars.</p>
+        <button class="rune-btn" onclick="goto('scene-select')">Enter the Void</button>
+    </div>
+
+    <div id="scene-select" class="screen">
+        <h2>Choose Your Guide</h2>
+        <p>Which spirit calls to you?</p>
+        
+        <div class="carousel">
+            <div class="card selected" onclick="selectDeity('Mazu', 'The Sea Queen')">
+                <span class="deity-avatar">🌊</span>
+                <h3>Mazu</h3>
+                <p style="font-size:0.8rem; color:#aaa;">Class: <strong>Healer/Protector</strong><br>Domain: Safety, Health, Anxiety</p>
+            </div>
+            <div class="card" onclick="selectDeity('Wenchang', 'The Grand Scholar')">
+                <span class="deity-avatar">📚</span>
+                <h3>Wenchang</h3>
+                <p style="font-size:0.8rem; color:#aaa;">Class: <strong>Sage/Mage</strong><br>Domain: Career, Exams, Strategy</p>
+            </div>
+             <div class="card" onclick="selectDeity('Yue Lao', 'The Fate Weaver')">
+                <span class="deity-avatar">🧶</span>
+                <h3>Yue Lao</h3>
+                <p style="font-size:0.8rem; color:#aaa;">Class: <strong>Bard</strong><br>Domain: Love, Soulmates</p>
+            </div>
+        </div>
+
+        <button class="rune-btn" onclick="goto('scene-anchor')">Confirm Pact</button>
+    </div>
+
+    <div id="scene-anchor" class="screen">
+        <h2 id="anchor-title">Tune Your Frequency</h2>
+        <p>The Spirit Realm is vast.<br>Anchor your signal.</p>
+        
+        <input type="text" id="uName" placeholder="State Your Name">
+        <textarea id="uQuest" rows="3" placeholder="What is your current quest?"></textarea>
+        
+        <button class="rune-btn" onclick="submitAnchor()">Establish Link</button>
+    </div>
+
+    <div id="scene-shake" class="screen">
+        <h3 id="shake-instruction">Focus on the question...</h3>
+        
+        <div class="cylinder-container" id="cylinder">
+            🥢
+        </div>
+        <p id="shake-status" style="color:var(--gold)">Tap repeatedly to shake</p>
+        
+        <button class="rune-btn" id="btn-shake" onclick="shakeMechanic()">Shake Vessel</button>
+    </div>
+
+    <div id="scene-check" class="screen">
+        <h2>Divine Check</h2>
+        <p>Stick #<span id="stick-num">42</span> fell out.</p>
+        <p>Does the Universe confirm this message?</p>
+
+        <div class="blocks-container" id="blocks-visual">
+            <div class="block round" id="block1"></div>
+            <div class="block round" id="block2"></div>
+        </div>
+
+        <p id="check-result-text" style="min-height: 3em;">...</p>
+        
+        <button class="rune-btn" id="btn-toss" onclick="tossBlocks()">Cast the Stones</button>
+    </div>
+
+    <div id="scene-result" class="screen">
+        <div class="scroll-card">
+            <h2>Stick #<span id="final-stick"></span>: Hidden Jade</h2>
+            <p style="font-style: italic; border-left: 2px solid #8b0000; padding-left: 10px;">
+                "Digging through rock under the burning sun, The gem is hidden until the work is done."
+            </p>
+            <br>
+            <p><strong>The Oracle Speaks:</strong></p>
+            <p>You are in a "Grinding Phase." It feels like effort without reward, but the foundation is being built.</p>
+            <br>
+            <p><strong>Actionable Quest:</strong></p>
+            <p>Do not change your path yet. Patience is your weapon.</p>
+            <div class="stamp">MEDIUM FORTUNE</div>
+        </div>
+        <br>
+        <p style="font-size: 0.8rem; cursor: pointer; text-decoration: underline;" onclick="location.reload()">Leave Offering & Exit</p>
+    </div>
+
+    <script>
+        // --- LOGIC ---
+        let shakeCount = 0;
+        let attempts = 0;
+        
+        function goto(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function selectDeity(name, title) {
+            document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
+            event.currentTarget.classList.add('selected');
+            // In real app, store this selection
+        }
+
+        function submitAnchor() {
+            const name = document.getElementById('uName').value;
+            const quest = document.getElementById('uQuest').value;
+            
+            if(!name || !quest) {
+                alert("The signal is too weak. Please speak your name and quest.");
+                return;
+            }
+            
+            // Transition Effect
+            document.getElementById('anchor-title').innerText = "Signal Locked.";
+            setTimeout(() => goto('scene-shake'), 1000);
+        }
+
+        function shakeMechanic() {
+            const cyl = document.getElementById('cylinder');
+            const stat = document.getElementById('shake-status');
+            
+            // Visual Shake
+            cyl.classList.add('shaking');
+            shakeCount++;
+            
+            // Haptic simulation (if supported)
+            if(navigator.vibrate) navigator.vibrate(50);
+
+            // Text feedback based on progress
+            if(shakeCount < 5) {
+                stat.innerText = "Focus harder...";
+            } else if (shakeCount < 10) {
+                stat.innerText = "The spirits are listening...";
+            } else {
+                // SUCCESS
+                cyl.classList.remove('shaking');
+                stat.innerText = "A stick falls!";
+                document.getElementById('btn-shake').style.display = 'none';
+                
+                // Random stick number
+                const num = Math.floor(Math.random() * 60) + 1;
+                document.getElementById('stick-num').innerText = num;
+                document.getElementById('final-stick').innerText = num;
+
+                setTimeout(() => goto('scene-check'), 1500);
+            }
+            
+            setTimeout(() => cyl.classList.remove('shaking'), 200);
+        }
+
+        function tossBlocks() {
+            const b1 = document.getElementById('block1');
+            const b2 = document.getElementById('block2');
+            const txt = document.getElementById('check-result-text');
+            const btn = document.getElementById('btn-toss');
+
+            // Animation
+            b1.classList.add('shaking');
+            b2.classList.add('shaking');
+            txt.innerText = "Asking...";
+
+            setTimeout(() => {
+                b1.classList.remove('shaking');
+                b2.classList.remove('shaking');
+
+                // LOGIC: 0=Round(Yin), 1=Flat(Yang)
+                // We need One Round, One Flat for YES.
+                // For prototype, let's rig it slightly to pass often.
+                
+                let r1 = Math.random() > 0.5 ? 1 : 0; 
+                let r2 = Math.random() > 0.5 ? 1 : 0;
+
+                // Force success on 3rd try
+                if(attempts >= 2) { r1=0; r2=1; }
+
+                // Update Visuals
+                updateBlockVisual(b1, r1);
+                updateBlockVisual(b2, r2);
+
+                // Evaluate
+                if(r1 !== r2) {
+                    // SUCCESS (One Up One Down)
+                    txt.innerHTML = "<span style='color:#d4af37; font-size:1.2rem'>RESONANCE CONFIRMED</span><br>The Heavens Nod.";
+                    btn.innerText = "Reveal Destiny";
+                    btn.onclick = () => goto('scene-result');
+                } else if (r1 === 0 && r2 === 0) {
+                    // FAIL (Both Round)
+                    txt.innerHTML = "The Spirit shakes their head.<br>This is not the right time/message.";
+                    btn.innerText = "Focus & Shake Again";
+                    btn.onclick = resetShake;
+                    attempts++;
+                } else {
+                    // LAUGH (Both Flat)
+                    txt.innerHTML = "The Spirit laughs.<br>Your question is unclear.";
+                    btn.innerText = "Focus & Shake Again";
+                    btn.onclick = resetShake;
+                    attempts++;
+                }
+
+            }, 1000);
+        }
+
+        function updateBlockVisual(el, state) {
+            if(state === 1) {
+                el.classList.remove('round');
+                el.classList.add('flat');
+            } else {
+                el.classList.remove('flat');
+                el.classList.add('round');
+            }
+        }
+
+        function resetShake() {
+            shakeCount = 0;
+            document.getElementById('btn-shake').style.display = 'inline-block';
+            document.getElementById('shake-status').innerText = "Tap repeatedly to shake";
+            document.getElementById('check-result-text').innerText = "...";
+            document.getElementById('btn-toss').innerText = "Cast the Stones";
+            document.getElementById('btn-toss').onclick = tossBlocks;
+            goto('scene-shake');
+        }
+
+    </script>
+</body>
+</html>
